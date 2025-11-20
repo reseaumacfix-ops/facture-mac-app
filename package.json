@@ -1,0 +1,29 @@
+{
+  "name": "facture-mac-app",
+  "version": "1.0.0",
+  "description": "Standalone invoice app for macOS (RESEAU MAC FIX)",
+  "main": "main.js",
+  "author": "RESEAU MAC FIX",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --mac"
+  },
+  "build": {
+    "appId": "com.reseaumacfix.facture",
+    "mac": {
+      "category": "public.app-category.business",
+      "target": [
+        "default"
+      ]
+    },
+    "files": [
+      "**/*"
+    ]
+  },
+  "dependencies": {
+    "electron": "^30.0.0"
+  },
+  "devDependencies": {
+    "electron-builder": "^24.13.0"
+  }
+}

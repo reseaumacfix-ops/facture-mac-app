@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Facture - RESEAU MAC FIX</title>
+  <style>
+    :root{--accent:#2b6cb0;--muted:#6b7280}
+    body{font-family:Inter, system-ui; margin:0; padding:20px; background:#f7fafc; color:#111827}
+    .container{max-width:900px;margin:0 auto;background:#fff;padding:28px;border-radius:10px;box-shadow:0 6px 18px rgba(15,23,42,0.08)}
+    header{display:flex;justify-content:space-between;align-items:center}
+    h1{font-size:20px;margin:0}
+    .company{font-weight:600}
+    .meta{text-align:right;font-size:14px;color:var(--muted)}
+    .addresses{display:flex;gap:24px;margin-top:20px}
+    .box{flex:1}
+    table{width:100%;border-collapse:collapse;margin-top:18px}
+    th,td{padding:10px;border-bottom:1px solid #e6e6e6;text-align:left}
+    th{background:#fbfdff;font-weight:600}
+    .right{text-align:right}
+    .summary{margin-top:12px;display:flex;justify-content:flex-end}
+    .summary table{width:360px}
+    .btns{display:flex;gap:10px;margin-top:18px}
+    .btn{background:var(--accent);color:white;padding:8px 12px;border-radius:8px;text-decoration:none;cursor:pointer;border:none}
+    .muted{color:var(--muted);font-size:13px}
+    @media print{body{background:white} .btns{display:none} .container{box-shadow:none;border-radius:0}}
+    input[type="text"], input[type="date"], input[type="number"]{width:100%;padding:6px;border:1px solid #e6e6e6;border-radius:6px}
+    .hide-on-export{display:block;} /* Hidden only during PDF generation via script, not on regular print */
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="company">RESEAU MAC FIX</div>
+        <div class="muted">6 BOULEVARD DE COURCELLES, 75017 PARIS</div>
+        <div class="muted">Tel: 01 77 13 54 43 · reseaumacfix@gmail.com</div>
+        <div class="muted">N° SIRET : 85292273100025<br>TVA : FR64852922731</div>
+      </div>
+      <div class="meta">
+        <h1>FACTURE</h1>
+        <div>Facture n° <input type="text" id="invoiceNo" value="RMF-2025-001" style="width:140px"></div>
+        <div>Date : <input type="date" id="invoiceDate"></div>
+        <div>Date d'échéance : <input type="date" id="dueDate"></div>
+      </div>
+    </header>
+
+    <section class="addresses">
+      <div class="box">
+        <h3>Facturé à :</h3>
+        <div><input type="text" placeholder="Nom du client"></div>
+        <div><input type="text" placeholder="Adresse"></div>
+        <div><input type="text" placeholder="Adresse ligne 2"></div>
+        <div><input type="text" placeholder="Adresse ligne 3"></div>
+        <div><input type="text" placeholder="Code postal / Ville"></div>
+        <div><input type="text" placeholder="Téléphone"></div>
+        <div><input type="text" placeholder="Email"></div>
+      </div>
+      <div class="box">
+        <h3>Informations</h3>
+        <div class="muted">Référence de la commande / Notes :</div>
+        <div><input type="text" placeholder="Référence (facultatif)"></div>
+      </div>
+    </section>
+
+    <section>
+      <table id="itemsTable">
+        <thead>
+          <tr>
+            <th>Description</th>
+            <th>Qté</th>
+            <th>Prix unitaire TTC (€)</th>
+            <th class="right">Total (€)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><input type="text" class="desc" value="Diagnostic & Dépannage"></td>
+            <td><input type="number" class="qty" value="1" min="1"></td>
+            <td><input type="number" class="unit" value="40" step="0.01"></td>
+            <td class="right lineTotal">40.00</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="btns">
+        <a href="mailto:?subject=Envoi%20de%20facture&body=Bonjour,%0D%0A%0D%0AVeuillez%20trouver%20la%20facture%20ci-jointe.%0D%0ACordialement,%0D%0ARESEAU%20MAC%20FIX" class="btn">Envoyer par email</a>
+        
+        <button class="btn" onclick="addRow()">Ajouter une ligne</button>
+        <button class="btn" onclick="generatePDF()">Télécharger PDF</button>
+        <button class="btn" onclick="window.print()">Imprimer</button>
+      </div>
+
+      <div class="summary">
+        <table>
+          <tr>
+            <td>Sous-total (HT)</td>
+            <td class="right" id="subtotal">0.00 €</td>
+          </tr>
+          <tr>
+            <td>TVA (20%)</td>
+            <td class="right" id="tva">0.00 €</td>
+          </tr>
+          <tr>
+            <th>Total TTC</th>
+            <th class="right" id="totalTTC">0.00 €</th>
+          </tr>
+        </table>
+      </div>
+
+      <div style="margin-top:18px" class="muted hide-on-export">
+        <strong>Coordonnées bancaires :</strong><br>
+        ACCOUNT NAME : RESEAU MAC FIX<br>
+        IBAN : FR76 1010 7001 5200 8190 8031 421
+      </div>
+
+    </section>
+  </div>
+
+  
+<script>
+  // Robust invoice script with event delegation
+  function parseNumber(v){
+    const n = parseFloat(String(v).replace(',', '.'));
+    return isNaN(n) ? 0 : n;
+  }
+
+  function calculate(){
+    const rows = document.querySelectorAll('#itemsTable tbody tr');
+    let subtotal = 0;
+    rows.forEach(r => {
+      const qtyEl = r.querySelector('.qty');
+      const unitEl = r.querySelector('.unit');
+      const lineTotalEl = r.querySelector('.lineTotal');
+      const qty = qtyEl ? parseNumber(qtyEl.value) : 0;
+      const unit = unitEl ? parseNumber(unitEl.value) : 0;
+      const line = Math.round((qty * unit + Number.EPSILON) * 100) / 100;
+      if(lineTotalEl) lineTotalEl.textContent = line.toFixed(2);
+      subtotal += line;
+    });
+    subtotal = Math.round((subtotal + Number.EPSILON) * 100) / 100;
+    const ht = Math.round(((subtotal / 1.2) + Number.EPSILON) * 100) / 100;
+    const tva = Math.round(((subtotal - ht) + Number.EPSILON) * 100) / 100;
+    const total = subtotal;
+
+    document.getElementById('subtotal').textContent = ht.toFixed(2) + ' €';
+    document.getElementById('tva').textContent = tva.toFixed(2) + ' €';
+    document.getElementById('totalTTC').textContent = total.toFixed(2) + ' €';
+  }
+
+  // Add a new blank row
+  function addRow(){
+    const tbody = document.querySelector('#itemsTable tbody');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" class="desc" value=""></td>
+      <td><input type="number" class="qty" value="1" min="1"></td>
+      <td><input type="number" class="unit" value="0" step="0.01"></td>
+      <td class="right lineTotal">0.00</td>`;
+    tbody.appendChild(tr);
+    // focus new description
+    const newDesc = tr.querySelector('.desc');
+    if(newDesc) newDesc.focus();
+    // recalculate after adding
+    calculate();
+  }
+
+  // Event delegation: listen for input changes on qty/unit anywhere in the table
+  document.addEventListener('DOMContentLoaded', function(){
+    const table = document.getElementById('itemsTable');
+    if(table){
+      table.addEventListener('input', function(e){
+        if(e.target && (e.target.classList.contains('qty') || e.target.classList.contains('unit'))){
+          calculate();
+        }
+      });
+    }
+
+    // Also allow Enter key in unit/qty to add new line quickly
+    table && table.addEventListener('keydown', function(e){
+      if(e.key === 'Enter' && (e.target.classList.contains('qty') || e.target.classList.contains('unit'))){
+        e.preventDefault();
+        addRow();
+      }
+    });
+
+    // initial calculate
+    calculate();
+  });
+
+  // PDF generation: hide specified elements only during generation
+  function generatePDF(){
+      try{
+        const { ipcRenderer } = require('electron');
+        // hide buttons before printing
+        const btns = document.querySelectorAll('.btns');
+        const previous = [];
+        btns.forEach(b=>{ previous.push({b, display: b.style.display}); b.style.display='none'; });
+        return ipcRenderer.invoke('print-pdf').then((filePath)=>{
+          // restore
+          previous.forEach(p=>{ p.b.style.display = p.display; });
+          if(filePath) alert('PDF enregistré : ' + filePath);
+        }).catch((err)=>{ previous.forEach(p=>{ p.b.style.display = p.display; }); alert('Erreur génération PDF: '+err); });
+      }catch(e){ alert('Impossible d\'appeler printToPDF: '+e); }
+    };
+
+     });
+    }).catch(()=>{ previous.forEach(p=>{ p.el.style.display = p.display; }); });
+  }
+</script>
+</body>
+</html>
